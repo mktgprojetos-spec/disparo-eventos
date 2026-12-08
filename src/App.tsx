@@ -8,6 +8,8 @@ import Login from "@/pages/Login";
 import Redirecionar from "@/pages/Redirecionar";
 import Eventos from "@/pages/Eventos";
 
+const BASE_URL = import.meta.env.BASE_URL;
+
 const EventoPainel = lazy(() => import("@/pages/EventoPainel"));
 const Contatos = lazy(() => import("@/pages/Contatos"));
 const Importar = lazy(() => import("@/pages/Importar"));
@@ -17,8 +19,13 @@ const Config = lazy(() => import("@/pages/Config"));
 
 function Protegido({ sessao, children }: { sessao: Session | null | undefined; children: JSX.Element }) {
   if (sessao === undefined) return <Carregando />;
-  if (!sessao) return <Navigate to="login" replace />;
+  if (!sessao) return <RedirecionarBase caminho="login" />;
   return children;
+}
+
+function RedirecionarBase({ caminho }: { caminho: string }) {
+  useEffect(() => { window.location.replace(`${BASE_URL}${caminho}`); }, [caminho]);
+  return <Carregando />;
 }
 
 export default function App() {
@@ -35,7 +42,7 @@ export default function App() {
         <Suspense fallback={<Carregando />}>
           <Routes>
             <Route path="/r/:codigo" element={<Redirecionar />} />
-            <Route path="/login" element={sessao ? <Navigate to=".." replace /> : <Login />} />
+            <Route path="/login" element={sessao ? <RedirecionarBase caminho="" /> : <Login />} />
             <Route element={<Protegido sessao={sessao}><Layout /></Protegido>}>
               <Route index element={<Eventos />} />
               <Route path="/eventos/:id" element={<EventoPainel />} />
@@ -45,7 +52,7 @@ export default function App() {
               <Route path="/importacoes" element={<Importacoes />} />
               <Route path="/config" element={<Config />} />
             </Route>
-            <Route path="*" element={<Navigate to=".." replace />} />
+            <Route path="*" element={<RedirecionarBase caminho="" />} />
           </Routes>
         </Suspense>
       </BrowserRouter>

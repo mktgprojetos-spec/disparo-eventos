@@ -1,6 +1,8 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet } from "react-router-dom";
 import { CalendarDays, Users, Upload, AlertTriangle, History, Settings, LogOut, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+
+const BASE_URL = import.meta.env.BASE_URL;
 
 const ITENS = [
   { to: "/", rotulo: "Eventos", icone: CalendarDays, end: true },
@@ -12,8 +14,7 @@ const ITENS = [
 ];
 
 export default function Layout() {
-  const nav = useNavigate();
-  const sair = async () => { await supabase.auth.signOut(); nav("/login"); };
+  const sair = async () => { await supabase.auth.signOut(); window.location.assign(`${BASE_URL}login`); };
   const link = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${isActive ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100"}`;
   return (
