@@ -31,7 +31,7 @@ export default function App() {
 
   return (
     <ToastProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
         <Suspense fallback={<Carregando />}>
           <Routes>
             <Route path="/r/:codigo" element={<Redirecionar />} />
