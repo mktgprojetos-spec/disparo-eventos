@@ -5,12 +5,11 @@ import { createClient } from "@supabase/supabase-js";
 // pelas regras RLS do schema.sql (só usuário logado acessa).
 // Se você conectar o Supabase pelo botão do Lovable, ele pode reescrever este arquivo — tudo bem,
 // desde que continue exportando `supabase`.
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || "https://SEU-PROJETO.supabase.co";
-const SUPABASE_KEY =
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || "SUA-CHAVE-ANON";
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
+const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, storage: localStorage },
 });
 
-export const supabaseConfigurado = !SUPABASE_URL.includes("SEU-PROJETO");
+export const supabaseConfigurado = Boolean(SUPABASE_URL && SUPABASE_KEY);
