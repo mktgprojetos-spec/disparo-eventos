@@ -4,6 +4,7 @@ import path from "path";
 import { componentTagger } from "lovable-tagger";
 
 export default defineConfig(({ mode }) => ({
+  base: process.env.GITHUB_PAGES === "true" ? "/disparo-eventos/" : "/",
   server: { host: "::", port: 8080 },
   preview: { host: "::", allowedHosts: [".us5.manus.computer"] },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),
