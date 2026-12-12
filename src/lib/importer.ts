@@ -4,6 +4,7 @@ import type { Contato, Participacao, Status } from "./types";
 import { chaveNomeEmpresa, emailValido, limpar, normEmail, normKey, normTelefone } from "./normalize";
 import { type Campo, type TipoArquivo, ehInteressado, parseNota } from "./mapping";
 import { STATUS_RANK, mapearStatus } from "./status";
+import { dividirOrigens, garantirOrigens, unicas } from "./origens";
 
 // ---------------------------------------------------------------------------
 // Leitura de arquivos
@@ -70,6 +71,8 @@ export interface LinhaImport {
   statusNovo?: Status | null;
   mudancas: string[];
   incluir: boolean;
+  origensLinha: string[];                    // origens desta linha (fixa + coluna)
+  origensNovas: string[];                    // as que o contato ainda não tem
 }
 
 const CAMPOS_CONTATO = ["nome", "empresa", "cargo", "email", "telefone", "linkedin", "linkedin_empresa", "funcionarios",
@@ -90,7 +93,7 @@ export function montarLinhas(linhas: string[][], cab: number, cabecalhos: string
       else d[campo] = v;
     });
     if (d.sobrenome) { d.nome = [d.nome, d.sobrenome].filter(Boolean).join(" "); delete d.sobrenome; }
-    out.push({ n: i + 1, d, extras, email: "", tel: "", telValido: false, classe: "novo", problemas: [], mudancas: [], incluir: true });
+    out.push({ n: i + 1, d, extras, email: "", tel: "", telValido: false, classe: "novo", problemas: [], mudancas: [], incluir: true, origensLinha: [], origensNovas: [] });
   }
   return out;
 }
@@ -102,6 +105,14 @@ export interface Contexto {
   participacoes: Participacao[];     // do evento escolhido
   eventoId: string | null;
   reverterOptOut: boolean;
+  /** Origem atribuída a todas as linhas (normalmente o nome do evento). */
+  origemFixa?: string | null;
+  /** Data e evento ligados à origem fixa. */
+  origemMeta?: { data?: string | null; evento_id?: string | null };
+  /** Também ler a coluna "Origem" do arquivo (separada por / ; |). */
+  usarColunaOrigem?: boolean;
+  /** contato_id → (chave → nome) das origens que o contato já tem. */
+  origensContato?: Map<string, Map<string, string>>;
 }
 
 function indexar(cs: Contato[]) {
@@ -144,6 +155,8 @@ export function classificar(linhas: LinhaImport[], ctx: Contexto): LinhaImport[]
     const t = normTelefone(l.d.telefone);
     l.tel = t.tel; l.telValido = t.valido;
     l.statusNovo = statusPadrao(ctx, l);
+    l.origensLinha = unicas([...(ctx.origemFixa?.trim() ? [ctx.origemFixa.trim()] : []), ...(ctx.usarColunaOrigem ? dividirOrigens(l.d.origem) : [])]);
+    l.origensNovas = l.origensLinha;
 
     if (!limpar(l.d.nome) && !l.email && !l.tel) { l.classe = "problema"; l.problemas.push("Linha sem nome, e-mail e telefone"); l.incluir = false; return l; }
     if (!limpar(l.d.nome)) l.problemas.push("Sem nome");
@@ -191,6 +204,9 @@ export function classificar(linhas: LinhaImport[], ctx: Contexto): LinhaImport[]
       if (alvo.opt_out && normKey(orig.d.opt_out).match(/^(nao|n|no|false|0)$/) && !ctx.reverterOptOut)
         l.problemas.push("Contato em opt-out: será mantido bloqueado");
       l.mudancas = diffContato(alvo, l, ctx.tipo === "contatos" ? "preencher" : "so-vazios");
+      const jaTem = ctx.origensContato?.get(alvo.id);
+      l.origensNovas = l.origensLinha.filter((o) => !jaTem?.has(normKey(o)));
+      if (l.origensNovas.length) l.mudancas.push(`+ origem: ${l.origensNovas.join(", ")}`);
       if (ctx.tipo !== "contatos" || ctx.eventoId) {
         const p = partPorContato.get(alvo.id);
         if (p) {
@@ -225,13 +241,13 @@ function podeMudar(atual: Status, novo: Status) {
 function diffContato(c: Contato, l: LinhaImport, modo: "preencher" | "so-vazios"): string[] {
   const m: string[] = [];
   for (const k of CAMPOS_CONTATO) {
+    if (k === "origem") continue; // origens são tratadas à parte (sem duplicar)
     let novo = k === "email" ? l.email : k === "telefone" ? (l.telValido ? l.tel : "") : limpar(l.d[k]);
     if (!novo) continue;
     const atual = (c as any)[k] as string | null;
     if (!atual) { m.push(k); continue; }
     if (modo === "so-vazios" || normKey(atual) === normKey(novo)) continue;
     if (k === "nome" && novo.length <= atual.length) continue;
-    if (k === "origem") { if (!normKey(atual).includes(normKey(novo))) m.push(k); continue; }
     m.push(k);
   }
   for (const [k, v] of Object.entries(l.extras)) if (v && !c.extras?.[k]) m.push(`extra:${k}`);
@@ -265,7 +281,11 @@ export async function gravar(
   const partPorContato = new Map(ctx.participacoes.map((p) => [p.contato_id, p]));
   const naoEncontrados: string[] = [];
   let feito = 0;
-  const conta = { criados: 0, atualizados: 0, participacoes: 0, status: 0, respostas: 0, revisao: 0 };
+  const conta = { criados: 0, atualizados: 0, participacoes: 0, status: 0, respostas: 0, revisao: 0, origens: 0, ja_existiam: 0 };
+  const fixaChave = normKey(ctx.origemFixa ?? "");
+  const mapaOrigens = await garantirOrigens(
+    unicas(incluidas.flatMap((l) => l.origensNovas)).map((nome) => ({ nome, ...(normKey(nome) === fixaChave ? ctx.origemMeta ?? {} : {}) })),
+  );
 
   await pool(incluidas, async (l) => {
     try {
@@ -281,6 +301,7 @@ export async function gravar(
         if (!l.d.telefone) novo.revisao = "Sem telefone";
         else if (!l.telValido) novo.revisao = "Telefone inválido";
         if (/^(sim|s|yes|true|1|x)$/.test(normKey(l.d.opt_out))) novo.opt_out = true;
+        novo.origem = l.origensLinha.length ? l.origensLinha.join(" / ") : novo.origem ?? null;
         const { error } = await supabase.from("contatos").insert(novo);
         if (error) throw error;
         itens.push({ importacao_id: imp.id, tabela: "contatos", registro_id: contatoId, acao: "criado", antes: null });
@@ -289,7 +310,7 @@ export async function gravar(
         const c = porId.get(contatoId)!;
         const patch: any = {}, antes: any = {};
         for (const k of l.mudancas) {
-          if (k.startsWith("extra:") || k.startsWith("status") || k.startsWith("entra")) continue;
+          if (k.startsWith("extra:") || k.startsWith("status") || k.startsWith("entra") || k.startsWith("+")) continue;
           const v = k === "email" ? l.email : k === "telefone" ? l.tel : k === "origem" && c.origem ? `${c.origem} / ${limpar(l.d.origem)}` : limpar((l.d as any)[k]);
           antes[k] = (c as any)[k]; patch[k] = v;
           if (k === "telefone") { antes.revisao = c.revisao; antes.telefone_original = c.telefone_original; patch.telefone_original = l.d.telefone; if (c.revisao?.startsWith("Sem telefone") || c.revisao?.startsWith("Telefone")) patch.revisao = null; }
@@ -298,11 +319,29 @@ export async function gravar(
         if (Object.keys(novosExtras).length) { antes.extras = c.extras; patch.extras = { ...(c.extras ?? {}), ...novosExtras }; }
         if (/^(sim|s|yes|true|1|x)$/.test(normKey(l.d.opt_out)) && !c.opt_out) { antes.opt_out = false; patch.opt_out = true; }
         if (ctx.reverterOptOut && c.opt_out && /^(nao|n|no|false|0)$/.test(normKey(l.d.opt_out))) { antes.opt_out = true; patch.opt_out = false; }
+        if (l.origensNovas.length) {
+          const atuais = [...(ctx.origensContato?.get(contatoId)?.values() ?? dividirOrigens(c.origem))];
+          antes.origem = c.origem; patch.origem = unicas([...atuais, ...l.origensNovas]).join(" / ");
+        }
         if (Object.keys(patch).length) {
           const { error } = await supabase.from("contatos").update(patch).eq("id", contatoId);
           if (error) throw error;
           itens.push({ importacao_id: imp.id, tabela: "contatos", registro_id: contatoId, acao: "atualizado", antes });
           conta.atualizados++;
+        }
+      }
+
+      // 1b) origens (vincula sem duplicar)
+      if (contatoId && l.origensNovas.length) {
+        if (l.contatoId) conta.ja_existiam++;
+        const vinc = l.origensNovas.map((n) => mapaOrigens.get(normKey(n))).filter(Boolean)
+          .map((o) => ({ id: crypto.randomUUID(), contato_id: contatoId!, origem_id: o!.id, importacao_id: imp.id }));
+        if (vinc.length) {
+          const { data: criados, error } = await supabase.from("contato_origens")
+            .upsert(vinc, { onConflict: "contato_id,origem_id", ignoreDuplicates: true }).select("id");
+          if (error) throw error;
+          for (const r of criados ?? []) itens.push({ importacao_id: imp.id, tabela: "contato_origens", registro_id: r.id, acao: "criado", antes: null });
+          conta.origens += (criados ?? []).length;
         }
       }
 
@@ -376,7 +415,7 @@ function parseDataBR(v?: string) {
 export async function desfazer(importacaoId: string) {
   const { data: itens, error } = await supabase.from("importacao_itens").select("*").eq("importacao_id", importacaoId).order("id", { ascending: false });
   if (error) throw error;
-  const ordem = ["respostas", "participacoes", "contatos"];
+  const ordem = ["respostas", "participacoes", "contato_origens", "contatos"];
   const lista = [...(itens ?? [])].sort((a, b) => ordem.indexOf(a.tabela) - ordem.indexOf(b.tabela));
   for (const it of lista) {
     if (it.acao === "criado") await supabase.from(it.tabela).delete().eq("id", it.registro_id);

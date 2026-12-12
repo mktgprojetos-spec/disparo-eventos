@@ -89,3 +89,9 @@ export async function historicoDe(participacaoId: string) {
   const { data } = await supabase.from("historico").select("*").eq("participacao_id", participacaoId).order("em", { ascending: false });
   return data ?? [];
 }
+
+export async function carregarExternos(): Promise<import("./types").EventoExterno[]> {
+  const { data, error } = await supabase.from("eventos_externos").select("*").order("inicio");
+  if (error) throw error;
+  return (data ?? []) as any;
+}

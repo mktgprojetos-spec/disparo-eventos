@@ -91,7 +91,36 @@ export interface Resposta {
   extras: Record<string, string>;
 }
 
-export type Operador = "igual" | "diferente" | "contem" | "lista" | "vazio" | "preenchido";
+export type Operador = "igual" | "diferente" | "contem" | "lista" | "vazio" | "preenchido" | "maior_igual";
 export interface Regra { campo: string; op: Operador; valor?: string }
 
 export interface Config { limite_diario: number; rodape: string; whatsapp_api_ativa: boolean }
+
+export interface Origem {
+  id: string;
+  nome: string;
+  chave: string;
+  data: string | null;
+  evento_id: string | null;
+  criado_em: string;
+}
+
+export interface ContatoOrigem {
+  id: string;
+  contato_id: string;
+  origem_id: string;
+  importacao_id: string | null;
+  criado_em: string;
+}
+
+export interface EventoExterno {
+  id: string;
+  titulo: string;
+  inicio: string;
+  fim: string | null;
+  local: string | null;
+  categoria: string | null;
+  relevancia: "alta" | "media" | "baixa";
+  url: string | null;
+  fonte: string | null;
+}
