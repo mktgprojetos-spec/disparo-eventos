@@ -7,6 +7,8 @@ import { calcularMetricas, fmtTaxa, inscricoesPorDia } from "@/lib/metrics";
 import { CAMPOS_FILTRO, valorCampo } from "@/lib/filters";
 import { normKey } from "@/lib/normalize";
 import { relatorioExcel, relatorioPDF } from "@/lib/exports";
+import { calcularMetricasOrigens, carregarOrigens, dataOrigem } from "@/lib/origens";
+import type { ContatoOrigem, Origem } from "@/lib/types";
 import { Botao, Cartao, Numero } from "@/components/ui";
 import type { Ctx } from "../EventoPainel";
 
@@ -20,6 +22,9 @@ export default function Resultados({ ctx }: { ctx: Ctx }) {
   const [campo, setCampo] = useState("empresa");
   const [valor, setValor] = useState("");
   const [comparacao, setComparacao] = useState<any[]>([]);
+  const [og, setOg] = useState<{ origens: Origem[]; vinculos: ContatoOrigem[] } | null>(null);
+  useEffect(() => { carregarOrigens().then(setOg).catch(() => {}); }, []);
+
 
   const filtrados = useMemo(() => parts.filter((p) => {
     if (etapaF === "1" && !p.enviada1_em) return false;
@@ -34,6 +39,22 @@ export default function Resultados({ ctx }: { ctx: Ctx }) {
   }), [parts, etapaF, de, ate, campo, valor]);
 
   const m = useMemo(() => calcularMetricas(filtrados), [filtrados]);
+  // Novos × recorrentes: recorrente = contato que já tinha origem anterior a este evento
+  const nr = useMemo(() => {
+    if (!og) return null;
+    const mo = calcularMetricasOrigens(og.origens, og.vinculos, 0);
+    const porId = new Map(og.origens.map((o) => [o.id, o]));
+    const esta = og.origens.find((o) => o.evento_id === evento.id) ?? og.origens.find((o) => normKey(o.nome) === normKey(evento.nome));
+    const ref = esta ? dataOrigem(esta) : (evento.data_hora ?? new Date().toISOString()).slice(0, 10);
+    let novos = 0, rec = 0, novosPres = 0, recPres = 0;
+    for (const p of filtrados) {
+      const prim = mo.primeira.get(p.contato_id);
+      const o = prim ? porId.get(prim) : undefined;
+      const recorrente = !!o && o.id !== esta?.id && dataOrigem(o) <= ref;
+      if (recorrente) { rec++; if (p.status === "Compareceu") recPres++; } else { novos++; if (p.status === "Compareceu") novosPres++; }
+    }
+    return { novos, rec, novosPres, recPres, esta };
+  }, [og, filtrados, evento]);
   const funil = [
     { etapa: "Lista", v: m.lista }, { etapa: "Enviada", v: m.enviadas[0] }, { etapa: "Clicou", v: m.clicaram },
     { etapa: "Inscrito", v: m.inscritos }, { etapa: "Aprovado", v: m.aprovados }, { etapa: "Compareceu", v: m.compareceram },
@@ -99,6 +120,18 @@ export default function Resultados({ ctx }: { ctx: Ctx }) {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
         {taxas.map(([r, v]) => <Numero key={r} rotulo={`Taxa de ${r.toLowerCase()}`} valor={fmtTaxa(v)} destaque />)}
       </div>
+
+      {nr && (
+        <Cartao titulo="Contatos novos × recorrentes neste evento">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Numero rotulo="Novos na lista" valor={nr.novos} sub={fmtTaxa(filtrados.length ? nr.novos / filtrados.length : null)} destaque />
+            <Numero rotulo="Recorrentes na lista" valor={nr.rec} sub={fmtTaxa(filtrados.length ? nr.rec / filtrados.length : null)} />
+            <Numero rotulo="Novos que compareceram" valor={nr.novosPres} />
+            <Numero rotulo="Recorrentes que compareceram" valor={nr.recPres} />
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Recorrente = contato que já vinha de uma origem anterior a {nr.esta ? `“${nr.esta.nome}”` : "este evento"}. Veja o comparativo entre todos os eventos em Origens e recorrência.</p>
+        </Cartao>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Cartao titulo="Funil">

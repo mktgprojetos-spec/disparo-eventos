@@ -6,6 +6,7 @@ import type { Contato, Regra } from "@/lib/types";
 import { buscarTodos, carregarContatos } from "@/lib/db";
 import { CAMPOS_FILTRO, OPERADORES, aplicarRegras } from "@/lib/filters";
 import { normKey } from "@/lib/normalize";
+import { carregarOrigens } from "@/lib/origens";
 import { Botao, Cartao, Carregando, msgErro, useToast } from "@/components/ui";
 import Participantes from "./Participantes";
 import type { Ctx } from "../EventoPainel";
@@ -23,15 +24,20 @@ export default function Lista({ ctx }: { ctx: Ctx }) {
   useEffect(() => {
     (async () => {
       try {
-        const [cs, ps, evs, fs] = await Promise.all([
+        const [cs, ps, evs, fs, og] = await Promise.all([
           carregarContatos(),
           buscarTodos<{ contato_id: string; evento_id: string }>("participacoes", "contato_id,evento_id"),
           supabase.from("eventos").select("id,nome"),
           supabase.from("filtros").select("*").order("nome"),
+          carregarOrigens(),
         ]);
         const nomes = new Map((evs.data ?? []).map((e: any) => [e.id, e.nome]));
-        const m = new Map<string, string>();
-        for (const p of ps) m.set(p.contato_id, [m.get(p.contato_id), nomes.get(p.evento_id)].filter(Boolean).join(" / "));
+        const conj = new Map<string, Map<string, string>>();
+        const add = (cid: string, nome?: string) => { if (!nome) return; const mm = conj.get(cid) ?? new Map(); mm.set(normKey(nome), nome); conj.set(cid, mm); };
+        for (const p of ps) add(p.contato_id, nomes.get(p.evento_id));
+        const oNome = new Map(og.origens.map((o) => [o.id, o.nome]));
+        for (const v of og.vinculos) add(v.contato_id, oNome.get(v.origem_id));
+        const m = new Map<string, string>([...conj].map(([k, mm]) => [k, [...mm.values()].join(" / ")]));
         setContatos(cs); setEventosDe(m); setSalvos((fs.data ?? []) as any);
       } catch (e) { toast(msgErro(e), "erro"); setContatos([]); }
     })();
