@@ -16,6 +16,8 @@ const Importar = lazy(() => import("@/pages/Importar"));
 const Revisao = lazy(() => import("@/pages/Revisao"));
 const Importacoes = lazy(() => import("@/pages/Importacoes"));
 const Config = lazy(() => import("@/pages/Config"));
+const Origens = lazy(() => import("@/pages/Origens"));
+const Calendario = lazy(() => import("@/pages/Calendario"));
 
 function Protegido({ sessao, children }: { sessao: Session | null | undefined; children: JSX.Element }) {
   if (sessao === undefined) return <Carregando />;
@@ -51,6 +53,8 @@ export default function App() {
               <Route path="/revisao" element={<Revisao />} />
               <Route path="/importacoes" element={<Importacoes />} />
               <Route path="/config" element={<Config />} />
+              <Route path="/origens" element={<Origens />} />
+              <Route path="/calendario" element={<Calendario />} />
             </Route>
             <Route path="*" element={<RedirecionarBase caminho="" />} />
           </Routes>
