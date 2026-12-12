@@ -7,6 +7,7 @@ import { atualizarStatus, historicoDe } from "@/lib/db";
 import { fmtData, formatarTelefone, normKey } from "@/lib/normalize";
 import { Botao, Cartao, Modal, msgErro, useToast } from "@/components/ui";
 import type { Ctx } from "../EventoPainel";
+import { linkCurto } from "@/lib/messages";
 
 const GRUPO_INSCRICOES: Status[] = ["Clicou", "Respondeu", "Inscrito", "Aprovado", "Lista de espera", "Cancelou"];
 
@@ -150,7 +151,7 @@ export default function Participantes({ ctx, filtroInicial = "todos", acoes }: {
             <div>Lembrete 1: {fmtData(hist.p.enviada2_em, true) || "—"}</div>
             <div>Lembrete 2: {fmtData(hist.p.enviada3_em, true) || "—"}</div>
             <div>Pós-evento: {fmtData(hist.p.pos_enviada_em, true) || "—"}</div>
-            <div className="col-span-2">Link curto: <code>{window.location.origin}/r/{hist.p.codigo}</code></div>
+            <div className="col-span-2">Link curto: <code>{linkCurto(hist.p.codigo)}</code></div>
           </div>
         )}
       </Modal>
