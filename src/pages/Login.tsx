@@ -18,7 +18,7 @@ export default function Login() {
       const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
       if (error) setErro(error.message === "Invalid login credentials" ? "E-mail ou senha incorretos." : error.message);
     } else {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + import.meta.env.BASE_URL });
       if (error) setErro(error.message); else setMsg("Enviamos um link de redefinição para o seu e-mail.");
     }
     setCarregando(false);

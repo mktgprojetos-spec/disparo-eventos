@@ -143,7 +143,7 @@ export default function Importar() {
             <span className="mt-1 text-xs text-slate-500">Planilha de contatos, inscritos (Luma, Sympla, Forms), presença ou respostas da pesquisa</span>
             <input type="file" accept=".xlsx,.xls,.csv,.txt" className="hidden" onChange={(e) => e.target.files?.[0] && escolherArquivo(e.target.files[0])} />
           </label>
-          <a href="/exemplo-importacao.csv" download className="mt-3 inline-block text-xs text-brand-700 hover:underline">Baixar um CSV de exemplo (formatos variados) para testar</a>
+          <a href={`${import.meta.env.BASE_URL}exemplo-importacao.csv`} download className="mt-3 inline-block text-xs text-brand-700 hover:underline">Baixar um CSV de exemplo (formatos variados) para testar</a>
         </Cartao>
       )}
 
