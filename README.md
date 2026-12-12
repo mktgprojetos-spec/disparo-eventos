@@ -82,3 +82,11 @@ src/pages/evento/        etapas da cadência
 ## Futuro: API oficial do WhatsApp
 
 As tabelas `envios` (canal, id externo, status de entrega) e `webhook_eventos` já existem. A função `supabase/functions/whatsapp-webhook` mostra como registrar entregue, lido e respostas, e trata "SAIR" como opt-out automático.
+
+## Atualização: origens, recorrência e calendário
+
+Em um projeto Supabase que já existe, rode `supabase/migration_002_origens_calendario.sql` no SQL Editor (uma vez só; repetir não causa problema).
+
+- **Origem em cada importação:** todo contato da lista recebe a origem, normalmente o evento. Quem já está na base não é duplicado: ganha mais uma origem. A coluna "Origem" do arquivo também é lida, com vários eventos separados por `/`.
+- **Origens e recorrência** (menu): contatos novos × recorrentes por evento, quantos eventos cada contato frequentou e a lista de recorrentes para exportar.
+- **Calendário** (menu): seus eventos, grandes eventos de SP e feriados nacionais/SP. O formulário de evento avisa quando a data conflita com algum deles.
