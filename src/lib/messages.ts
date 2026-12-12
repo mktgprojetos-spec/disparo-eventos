@@ -15,7 +15,7 @@ export function dataEvento(ev: Evento) {
 }
 
 export function linkCurto(codigo: string) {
-  return `${window.location.origin}/r/${codigo}`;
+  return `${window.location.origin}${import.meta.env.BASE_URL}r/${codigo}`;
 }
 
 /** Alterna variações entre contatos de forma estável (mesmo contato → mesma variação). */
