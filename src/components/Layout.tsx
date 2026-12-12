@@ -1,12 +1,14 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { CalendarDays, Users, Upload, AlertTriangle, History, Settings, LogOut, Send } from "lucide-react";
+import { CalendarDays, CalendarRange, Users, Upload, AlertTriangle, History, Settings, LogOut, Send, Repeat } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 const BASE_URL = import.meta.env.BASE_URL;
 
 const ITENS = [
   { to: "/", rotulo: "Eventos", icone: CalendarDays, end: true },
+  { to: "/calendario", rotulo: "Calendário", icone: CalendarRange },
   { to: "/contatos", rotulo: "Contatos", icone: Users },
+  { to: "/origens", rotulo: "Origens e recorrência", curto: "Origens", icone: Repeat },
   { to: "/importar", rotulo: "Importar", icone: Upload },
   { to: "/revisao", rotulo: "Revisão", icone: AlertTriangle },
   { to: "/importacoes", rotulo: "Importações", curto: "Log", icone: History },
@@ -35,9 +37,9 @@ export default function Layout() {
         <div className="mx-auto max-w-7xl p-4 md:p-6"><Outlet /></div>
       </main>
       {/* navegação inferior no celular */}
-      <nav className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-slate-200 bg-white md:hidden">
+      <nav className="no-print fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-slate-200 bg-white md:hidden">
         {ITENS.map(({ to, rotulo, curto, icone: I, end }: any) => (
-          <NavLink key={to} to={to} end={end} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[10px] ${isActive ? "text-brand-700" : "text-slate-500"}`}>
+          <NavLink key={to} to={to} end={end} className={({ isActive }) => `flex min-w-[64px] flex-1 flex-col items-center gap-0.5 py-2 text-[10px] ${isActive ? "text-brand-700" : "text-slate-500"}`}>
             <I className="h-5 w-5" />{curto ?? rotulo}
           </NavLink>
         ))}

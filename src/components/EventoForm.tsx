@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import type { Evento, EventoStatus } from "@/lib/types";
+import type { Evento, EventoExterno, EventoStatus } from "@/lib/types";
+import { carregarEventos, carregarExternos } from "@/lib/db";
+import { conflitosDaData } from "@/lib/calendario";
 import { Botao, Campo, Modal, msgErro, useToast } from "./ui";
 import { MODELOS_PADRAO } from "@/lib/messages";
 
@@ -23,6 +25,14 @@ export default function EventoForm({ aberto, evento, onFechar, onSalvo }:
   const toast = useToast();
   const [f, setF] = useState({ nome: "", data_hora: "", local: "", link_inscricao: "", link_pesquisa: "", status: "rascunho" as EventoStatus });
   const [salvando, setSalvando] = useState(false);
+  const [externos, setExternos] = useState<EventoExterno[]>([]);
+  const [outros, setOutros] = useState<Evento[]>([]);
+  useEffect(() => {
+    if (!aberto) return;
+    carregarExternos().then(setExternos).catch(() => {});
+    carregarEventos().then(setOutros).catch(() => {});
+  }, [aberto]);
+  const conflitos = f.data_hora ? conflitosDaData(f.data_hora.slice(0, 10), externos, outros, evento?.id).filter((c) => c.nivel !== "info") : [];
   useEffect(() => {
     if (aberto) setF({
       nome: evento?.nome ?? "", data_hora: paraInput(evento?.data_hora ?? null), local: evento?.local ?? "",
@@ -68,6 +78,11 @@ export default function EventoForm({ aberto, evento, onFechar, onSalvo }:
             {STATUS_EVENTO.map((s) => <option key={s.v} value={s.v}>{s.rotulo}</option>)}
           </select>
         </Campo>
+        {f.data_hora && (
+          <div className={`sm:col-span-2 rounded-lg p-2 text-xs ${conflitos.length ? (conflitos.some((c) => c.nivel === "alto") ? "bg-rose-50 text-rose-800" : "bg-amber-50 text-amber-800") : "bg-emerald-50 text-emerald-800"}`}>
+            {conflitos.length ? (<><b>Atenção a esta data:</b><ul className="mt-1 list-inside list-disc">{conflitos.map((c, i) => <li key={i}>{c.texto}</li>)}</ul></>) : "✓ Nenhum feriado ou grande evento de SP conhecido nesta data."}
+          </div>
+        )}
         <div className="sm:col-span-2"><Campo rotulo="Local"><input className="input" value={f.local} onChange={set("local")} /></Campo></div>
         <div className="sm:col-span-2"><Campo rotulo="Link de inscrição" dica="Para onde o link curto /r/… redireciona (Luma, Sympla, Google Forms…)"><input className="input" value={f.link_inscricao} onChange={set("link_inscricao")} placeholder="https://" /></Campo></div>
         <div className="sm:col-span-2"><Campo rotulo="Link da pesquisa (Google Forms)"><input className="input" value={f.link_pesquisa} onChange={set("link_pesquisa")} placeholder="https://forms.gle/…" /></Campo></div>
