@@ -7,6 +7,7 @@ import { carregarContatos, carregarEventos, carregarParticipacoes } from "@/lib/
 import { CAMPOS, TIPOS, type Campo, type TipoArquivo, assinatura, detectarCabecalho, detectarTipo, sugerirMapa } from "@/lib/mapping";
 import { type Aba, type Classe, type LinhaImport, classificar, gravar, lerArquivo, montarLinhas, resumo } from "@/lib/importer";
 import { baixarModelo } from "@/lib/exports";
+import { carregarOrigens, indexarOrigens, type IndiceOrigens } from "@/lib/origens";
 import { Botao, Cartao, Selo, msgErro, useToast } from "@/components/ui";
 
 const COR: Record<Classe, string> = {
@@ -38,8 +39,25 @@ export default function Importar() {
   const [prog, setProg] = useState<[number, number]>([0, 0]);
   const [resultado, setResultado] = useState<any>(null);
   const [pagina, setPagina] = useState(0);
+  const [origemFixa, setOrigemFixa] = useState("");
+  const [origemData, setOrigemData] = useState("");
+  const [usarColunaOrigem, setUsarColunaOrigem] = useState(true);
+  const [origemTocada, setOrigemTocada] = useState(false);
+  const [idxOrigens, setIdxOrigens] = useState<IndiceOrigens | null>(null);
+  const [nomesOrigens, setNomesOrigens] = useState<string[]>([]);
 
-  useEffect(() => { carregarEventos().then(setEventos).catch(() => {}); }, []);
+  useEffect(() => {
+    carregarEventos().then(setEventos).catch(() => {});
+    carregarOrigens().then(({ origens, vinculos }) => { setIdxOrigens(indexarOrigens(origens, vinculos)); setNomesOrigens(origens.map((o) => o.nome)); }).catch(() => {});
+  }, []);
+
+  // Origem sugerida: nome do evento escolhido; sem evento, o nome do arquivo sem datas/extensão
+  useEffect(() => {
+    if (origemTocada) return;
+    const ev = eventos.find((e) => e.id === eventoId);
+    if (ev) { setOrigemFixa(ev.nome); setOrigemData(ev.data_hora?.slice(0, 10) ?? ""); }
+    else if (arquivo) setOrigemFixa(arquivo.name.replace(/\.(xlsx|xls|csv|txt)$/i, "").replace(/[_-]+/g, " ").replace(/\b\d{1,2}[ .\/-]\d{1,2}[ .\/-]\d{2,4}\b/g, "").replace(/\s+/g, " ").trim());
+  }, [eventoId, eventos, arquivo, origemTocada]);
 
   const aba = abas[abaIdx];
   const cabecalhos = useMemo(() => (aba?.linhas[cab] ?? []).map((c, i) => c || `Coluna ${i + 1}`), [aba, cab]);
@@ -72,15 +90,27 @@ export default function Importar() {
     } catch (e) { toast("Não consegui ler o arquivo: " + msgErro(e), "erro"); }
   };
 
-  const ctxBase = (cs = contatos, ps = partsEv) => ({ tipo, aba: aba?.nome ?? "", contatos: cs, participacoes: ps, eventoId: eventoId || null, reverterOptOut: reverterOpt });
+  const ctxBase = (cs = contatos, ps = partsEv, io = idxOrigens) => {
+    const ev = eventos.find((e) => e.id === eventoId);
+    const fixa = tipo === "pesquisa" ? "" : origemFixa.trim();
+    return {
+      tipo, aba: aba?.nome ?? "", contatos: cs, participacoes: ps, eventoId: eventoId || null, reverterOptOut: reverterOpt,
+      origemFixa: fixa || null,
+      origemMeta: { data: origemData || null, evento_id: ev && ev.nome.trim().toLowerCase() === fixa.toLowerCase() ? ev.id : null },
+      usarColunaOrigem: usarColunaOrigem && mapa.includes("origem"),
+      origensContato: io?.doContato,
+    };
+  };
 
   const irParaPrevia = async () => {
     if (tipo !== "contatos" && !eventoId) return toast("Escolha o evento para este tipo de arquivo", "aviso");
     if (!mapa.includes("nome") && !mapa.includes("email") && !mapa.includes("telefone")) return toast("Mapeie ao menos Nome, E-mail ou Telefone", "aviso");
+    if (tipo !== "pesquisa" && !origemFixa.trim() && !(usarColunaOrigem && mapa.includes("origem"))) return toast("Informe a origem desta lista (ex.: nome do evento)", "aviso");
     try {
-      const [cs, ps] = await Promise.all([carregarContatos(), eventoId ? carregarParticipacoes(eventoId) : Promise.resolve([])]);
-      setContatos(cs); setPartsEv(ps);
-      setLinhas(classificar(montarLinhas(aba.linhas, cab, cabecalhos, mapa), ctxBase(cs, ps)));
+      const [cs, ps, og] = await Promise.all([carregarContatos(), eventoId ? carregarParticipacoes(eventoId) : Promise.resolve([]), carregarOrigens()]);
+      const io = indexarOrigens(og.origens, og.vinculos);
+      setContatos(cs); setPartsEv(ps); setIdxOrigens(io);
+      setLinhas(classificar(montarLinhas(aba.linhas, cab, cabecalhos, mapa), ctxBase(cs, ps, io)));
       setPagina(0); setFiltroClasse("todos"); setPasso(3);
     } catch (e) { toast(msgErro(e), "erro"); }
   };
@@ -132,7 +162,7 @@ export default function Importar() {
       {passo === 1 && (
         <Cartao>
           <label className="mb-4 block max-w-md"><span className="label">Evento (opcional para contatos; obrigatório para aprovados, presença e pesquisa)</span>
-            <select className="input" value={eventoId} onChange={(e) => setEventoId(e.target.value)}>
+            <select className="input" value={eventoId} onChange={(e) => { setEventoId(e.target.value); setOrigemTocada(false); }}>
               <option value="">— Só base geral —</option>
               {eventos.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
             </select></label>
@@ -158,13 +188,34 @@ export default function Importar() {
               <label><span className="label">Linha do cabeçalho</span>
                 <input type="number" min={1} className="input" value={cab + 1} onChange={(e) => aplicarDeteccao(abas, abaIdx, Math.max(0, Number(e.target.value) - 1))} /></label>
               <label><span className="label">Evento</span>
-                <select className="input" value={eventoId} onChange={(e) => setEventoId(e.target.value)}>
+                <select className="input" value={eventoId} onChange={(e) => { setEventoId(e.target.value); setOrigemTocada(false); }}>
                   <option value="">— Só base geral —</option>
                   {eventos.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
                 </select></label>
             </div>
             {mapaSalvo && <p className="mt-3 rounded-lg bg-emerald-50 p-2 text-sm text-emerald-800">✓ Mapeamento salvo aplicado (origem: <b>{mapaSalvo}</b>).</p>}
           </Cartao>
+
+          {tipo !== "pesquisa" && (
+            <Cartao titulo="Origem desta lista">
+              <p className="mb-3 text-sm text-slate-500">Todo contato desta lista recebe esta origem. Quem já está na base não é duplicado: só ganha mais uma origem, e assim o app conta a recorrência e os contatos novos de cada evento.</p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="sm:col-span-2"><span className="label">Origem (evento ou lista)</span>
+                  <input className="input" list="lista-origens" value={origemFixa} placeholder="ex.: Evolution 3 — Março 2027"
+                    onChange={(e) => { setOrigemFixa(e.target.value); setOrigemTocada(true); }} />
+                  <datalist id="lista-origens">{[...eventos.map((e) => e.nome), ...nomesOrigens].filter((v, i, a) => a.indexOf(v) === i).map((n) => <option key={n} value={n} />)}</datalist>
+                </label>
+                <label><span className="label">Data do evento/origem</span>
+                  <input type="date" className="input" value={origemData} onChange={(e) => { setOrigemData(e.target.value); setOrigemTocada(true); }} /></label>
+              </div>
+              {mapa.includes("origem") && (
+                <label className="mt-3 flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={usarColunaOrigem} onChange={(e) => setUsarColunaOrigem(e.target.checked)} />
+                  Também usar a coluna “Origem” do arquivo (vários eventos separados por / ; ou |)
+                </label>
+              )}
+            </Cartao>
+          )}
 
           <Cartao titulo="Que tipo de arquivo é este?">
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -215,6 +266,15 @@ export default function Importar() {
               </button>
             ))}
           </div>
+
+          {tipo !== "pesquisa" && (
+            <div className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-brand-900">
+              <b>Origem:</b> {[origemFixa.trim(), usarColunaOrigem && mapa.includes("origem") ? "+ coluna Origem do arquivo" : ""].filter(Boolean).join(" ")} ·{" "}
+              <b>{linhas.filter((l) => l.incluir && !l.contatoId).length}</b> contatos novos ·{" "}
+              <b>{linhas.filter((l) => l.incluir && l.contatoId && l.origensNovas.length).length}</b> já estavam na base e ganham esta origem ·{" "}
+              <b>{linhas.filter((l) => l.contatoId && !l.origensNovas.length && l.origensLinha.length).length}</b> já tinham esta origem
+            </div>
+          )}
 
           <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
@@ -287,7 +347,9 @@ export default function Importar() {
         <Cartao>
           <div className="mb-4 flex items-center gap-2 text-lg font-semibold text-emerald-700"><CheckCircle2 className="h-6 w-6" />Importação concluída</div>
           <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
-            <div>Contatos criados: <b>{resultado.criados}</b></div>
+            <div>Contatos novos: <b>{resultado.criados}</b></div>
+            <div>Já existiam (ganharam origem): <b>{resultado.ja_existiam}</b></div>
+            <div>Vínculos de origem criados: <b>{resultado.origens}</b></div>
             <div>Contatos atualizados: <b>{resultado.atualizados}</b></div>
             <div>Adicionados ao evento: <b>{resultado.participacoes}</b></div>
             <div>Status atualizados: <b>{resultado.status}</b></div>
@@ -305,7 +367,7 @@ export default function Importar() {
             {eventoId && <Link to={`/eventos/${eventoId}`}><Botao>Voltar ao evento</Botao></Link>}
             <Link to="/importacoes"><Botao variante="secundario">Ver importações</Botao></Link>
             {resultado.revisao > 0 && <Link to="/revisao"><Botao variante="secundario">Abrir revisão</Botao></Link>}
-            <Botao variante="fantasma" onClick={() => { setPasso(1); setResultado(null); setArquivo(null); setLgpd(false); }}>Importar outro</Botao>
+            <Botao variante="fantasma" onClick={() => { setPasso(1); setResultado(null); setArquivo(null); setLgpd(false); setOrigemTocada(false); setOrigemFixa(""); setOrigemData(""); }}>Importar outro</Botao>
           </div>
         </Cartao>
       )}
