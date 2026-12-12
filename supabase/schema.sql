@@ -348,3 +348,7 @@ begin
     execute format('create policy admin_all on %I for all to authenticated using (true) with check (true)', t);
   end loop;
 end $$;
+
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
