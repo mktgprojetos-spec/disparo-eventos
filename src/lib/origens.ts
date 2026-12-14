@@ -5,7 +5,8 @@ import { normKey } from "./normalize";
 
 /** Divide "Evolution 1 / Evolution 2; Imersão" em nomes de origem. */
 export function dividirOrigens(texto: unknown): string[] {
-  return String(texto ?? "").split(/\s*[\/;|]\s*/).map((s) => s.trim()).filter(Boolean);
+  // "/" entre dígitos faz parte de datas (ex.: "Crescimento Exponencial 08/10") e não separa origens
+  return String(texto ?? "").split(/(?<!\d)\s*\/\s*|\s*\/\s*(?!\d)|\s*[;|]\s*/).map((s) => s.trim()).filter(Boolean);
 }
 
 /** Lista sem repetidos (compara sem acento/caixa/pontuação). */
