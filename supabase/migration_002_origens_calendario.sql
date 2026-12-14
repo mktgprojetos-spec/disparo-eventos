@@ -59,13 +59,13 @@ select e.nome, e.data_hora::date, e.id from eventos e
 on conflict (chave) do nothing;
 
 insert into origens (nome)
-select distinct trim(o) from contatos c, regexp_split_to_table(coalesce(c.origem, ''), '\s*[/;|]\s*') as o
+select distinct trim(o) from contatos c, regexp_split_to_table(coalesce(c.origem, ''), '(?<![0-9])\s*/\s*|\s*/\s*(?![0-9])|\s*[;|]\s*') as o
 where trim(o) <> ''
 on conflict (chave) do nothing;
 
 insert into contato_origens (contato_id, origem_id)
 select distinct c.id, og.id
-from contatos c, regexp_split_to_table(coalesce(c.origem, ''), '\s*[/;|]\s*') as o
+from contatos c, regexp_split_to_table(coalesce(c.origem, ''), '(?<![0-9])\s*/\s*|\s*/\s*(?![0-9])|\s*[;|]\s*') as o
 join origens og on og.chave = norm_chave(o)
 where trim(o) <> ''
 on conflict do nothing;
