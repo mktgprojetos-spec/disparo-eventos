@@ -101,8 +101,10 @@ export default function Painel() {
       const faltou = ps.filter((p) => p.status === "Faltou").length;
       const cancelou = ps.filter((p) => p.status === "Cancelou").length;
       const lo = novosPorEvento.get(e.id);
-      return { id: e.id, nome: curto(e.nome.replace(/ \d{2}\/\d{2}$/, ""), 16), nomeCompleto: `${e.nome}${e.data_hora ? ` · ${fmtData(e.data_hora).slice(0, 10)}` : ""}`,
-        lista: ps.length, presentes, faltou, cancelou, comPresenca: presentes + faltou > 0, taxa: pct(presentes, ps.length),
+      return { id: e.id, nome: curto(e.nome, 18), nomeCompleto: `${e.nome}${e.data_hora ? ` · ${fmtData(e.data_hora).slice(0, 10)}` : ""}`,
+        lista: ps.length, presentes, faltou, cancelou,
+        // lista só de presentes (sem quem faltou) não serve para medir comparecimento
+        comPresenca: presentes > 0 && presentes < ps.length, taxa: pct(presentes, ps.length),
         Novos: lo?.novos ?? 0, Recorrentes: lo?.recorrentes ?? 0 };
     });
     const comPres = evs.filter((e) => e.comPresenca);
@@ -140,7 +142,7 @@ export default function Painel() {
 
     // destaques automáticos
     const melhorTaxa = [...comPres].sort((x, y) => y.taxa - x.taxa)[0];
-    const maisNovos = [...evs].sort((x, y) => y.Novos - x.Novos)[0];
+    const maisNovos = evs.filter((e) => e.lista > 0).slice(1).sort((x, y) => y.Novos - x.Novos)[0];
     const maisRec = [...evs].filter((e) => e.Novos + e.Recorrentes >= 10).sort((x, y) => pct(y.Recorrentes, y.Novos + y.Recorrentes) - pct(x.Recorrentes, x.Novos + x.Recorrentes))[0];
 
     return { realizados, andamento, proximos, mo, evs, comPres, totPres, totLista, acionaveis, jaFoi, fieis, top, qualidade,
@@ -174,7 +176,7 @@ export default function Painel() {
       <Cartao titulo="O que os números mostram">
         <ul className="grid gap-2 text-sm text-slate-700 md:grid-cols-2">
           {a.melhorTaxa && <li>📈 <b>{a.melhorTaxa.nomeCompleto}</b> teve o maior comparecimento: <b>{a.melhorTaxa.taxa}%</b> da lista ({a.melhorTaxa.presentes} de {a.melhorTaxa.lista}).</li>}
-          {a.maisNovos && <li>🆕 <b>{a.maisNovos.nomeCompleto}</b> foi o evento que mais trouxe contatos novos: <b>{a.maisNovos.Novos}</b>.</li>}
+          {a.maisNovos && <li>🆕 Depois do primeiro evento, <b>{a.maisNovos.nomeCompleto}</b> foi o que mais trouxe contatos novos: <b>{a.maisNovos.Novos}</b>.</li>}
           {a.maisRec && <li>🔁 <b>{a.maisRec.nomeCompleto}</b> teve o público mais fiel: <b>{pct(a.maisRec.Recorrentes, a.maisRec.Novos + a.maisRec.Recorrentes)}%</b> já tinham vindo antes.</li>}
           <li>👥 <b>{total - a.jaFoi}</b> contatos ({pct(total - a.jaFoi, total)}%) ainda não compareceram a nenhum evento: bom público para um convite de reativação.</li>
           <li>📇 <b>{total - a.acionaveis}</b> contatos não podem receber WhatsApp (sem número válido ou pediram para sair). Completar esses dados aumenta o alcance.</li>
@@ -226,7 +228,7 @@ export default function Painel() {
               </Bar>
             </BarChart>
           </ResponsiveContainer>
-          <p className="mt-2 text-xs text-slate-500">Azul forte: acima da média geral ({pct(a.totPres, a.totLista)}%). Azul claro: abaixo da média.</p>
+          <p className="mt-2 text-xs text-slate-500">Azul forte: acima da média geral ({pct(a.totPres, a.totLista)}%). Azul claro: abaixo da média. Ficam de fora eventos sem lista de presença e aqueles cuja lista só tem quem compareceu (ex.: Evolution 1).</p>
         </Cartao>
 
         <Cartao titulo="Em quantos eventos cada contato esteve">
