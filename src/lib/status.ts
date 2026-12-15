@@ -5,6 +5,9 @@ export const STATUS: Status[] = [
   "Aprovado", "Lista de espera", "Cancelou", "Opt-out", "Compareceu", "Faltou",
 ];
 
+/** Nome mostrado na tela (o valor gravado continua "Opt-out"). */
+export const rotuloStatus = (s: string) => (s === "Opt-out" ? "Não enviar" : s);
+
 export const STATUS_COR: Record<Status, string> = {
   Pendente: "bg-slate-100 text-slate-600",
   Enviada: "bg-sky-100 text-sky-700",
@@ -66,7 +69,7 @@ export function mapearStatus(valor: unknown): Status | null {
   if (/^(recusad[oa]|cancelad[oa]|cancelou|declined|rejected|not going|nao vai)$/.test(v)) return "Cancelou";
   if (/^(sim|s|yes|y|compareceu|presente|x|checked in|checked_in|1|true)$/.test(v)) return "Compareceu";
   if (/^(nao|n|no|faltou|ausente|0|false)$/.test(v)) return "Faltou";
-  if (/^opt.?out|^sair$/.test(v)) return "Opt-out";
+  if (/^opt.?out|^sair$|^nao enviar|^pediu para sair|^bloquead/.test(v)) return "Opt-out";
   const direto = (["Enviada", "Não recebida", "Clicou", "Respondeu"] as Status[]).find(
     (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase() === v,
   );

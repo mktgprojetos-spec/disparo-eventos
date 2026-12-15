@@ -202,7 +202,7 @@ export function classificar(linhas: LinhaImport[], ctx: Contexto): LinhaImport[]
       l.contatoId = alvo.id;
       // opt-out nunca é revertido sem confirmação
       if (alvo.opt_out && normKey(orig.d.opt_out).match(/^(nao|n|no|false|0)$/) && !ctx.reverterOptOut)
-        l.problemas.push("Contato em opt-out: será mantido bloqueado");
+        l.problemas.push("Contato marcado como Não enviar: será mantido bloqueado");
       l.mudancas = diffContato(alvo, l, ctx.tipo === "contatos" ? "preencher" : "so-vazios");
       const jaTem = ctx.origensContato?.get(alvo.id);
       l.origensNovas = l.origensLinha.filter((o) => !jaTem?.has(normKey(o)));

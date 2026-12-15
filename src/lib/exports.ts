@@ -7,7 +7,7 @@ import { calcularMetricas, calcularPesquisa, fmtTaxa } from "./metrics";
 
 const COLS_CONTATO = ["Nome", "Empresa", "Cargo", "E-mail", "WhatsApp", "LinkedIn", "LinkedIn Empresa",
   "Funcionários (faixa no LinkedIn)", "Faixa de faturamento anual", "Equipe de vendas", "Como soube do evento",
-  "Origem", "Opt-out", "Observações"];
+  "Origem", "Não enviar mensagens", "Observações"];
 
 function linhaContato(c: Contato) {
   return [c.nome, c.empresa, c.cargo, c.email, formatarTelefone(c.telefone) || c.telefone_original, c.linkedin, c.linkedin_empresa,
@@ -78,7 +78,7 @@ function linhasMetricas(ps: Participacao[]) {
       ["Lista de disparo", m.lista], ["Convites enviados", m.enviadas[0]], ["Lembrete 1 enviado", m.enviadas[1]],
       ["Lembrete 2 enviado", m.enviadas[2]], ["Não recebidas", m.naoRecebidas], ["Clicaram", m.clicaram],
       ["Responderam", m.responderam], ["Inscritos", m.inscritos], ["Aprovados", m.aprovados], ["Lista de espera", m.listaEspera],
-      ["Cancelaram", m.cancelaram], ["Sem resposta", m.semResposta], ["Opt-outs", m.optouts],
+      ["Cancelaram", m.cancelaram], ["Sem resposta", m.semResposta], ["Não enviar", m.optouts],
       ["Compareceram", m.compareceram], ["Faltaram", m.faltaram], ["Não listados (presentes)", m.naoListados],
     ] as [string, number][],
     taxas: [

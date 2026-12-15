@@ -56,7 +56,8 @@ export function chaveNomeEmpresa(nome: unknown, empresa: unknown) {
 
 export function fmtData(iso: string | null | undefined, comHora = false) {
   if (!iso) return "";
-  const d = new Date(iso);
+  // data sem hora ("2026-09-04") é dia local, não meia-noite UTC — evita mostrar um dia antes
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T12:00:00`) : new Date(iso);
   if (isNaN(d.getTime())) return "";
   return comHora
     ? d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
