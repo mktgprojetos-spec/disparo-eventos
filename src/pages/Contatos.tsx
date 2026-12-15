@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Download, Search, Upload, FileSpreadsheet } from "lucide-react";
+import { Download, Search, Upload, FileSpreadsheet, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Contato, Evento, Participacao } from "@/lib/types";
 import { buscarTodos, carregarContatos, carregarEventos } from "@/lib/db";
@@ -51,8 +51,8 @@ export default function Contatos() {
   const salvar = async () => {
     if (!aberto) return;
     const original = cs?.find((c) => c.id === aberto.id);
-    if (original?.opt_out && !aberto.opt_out && !confirm("Reverter o opt-out? Só faça isso se a pessoa pediu para voltar a receber mensagens.")) return;
-    if (!original?.opt_out && aberto.opt_out && !confirm("Marcar opt-out? O contato fica bloqueado em todos os disparos e eventos.")) return;
+    if (original?.opt_out && !aberto.opt_out && !confirm("Voltar a enviar mensagens? Só faça isso se a pessoa pediu para voltar a receber.")) return;
+    if (!original?.opt_out && aberto.opt_out && !confirm("Marcar como Não enviar mensagens? O contato fica bloqueado em todos os disparos e eventos.")) return;
     const t = normTelefone(aberto.telefone);
     const patch: any = { ...aberto, email: normEmail(aberto.email) || null, telefone: t.valido ? t.tel : null };
     if (aberto.telefone && !t.valido) { patch.telefone_original = aberto.telefone; patch.revisao = "Telefone inválido"; }
@@ -61,6 +61,14 @@ export default function Contatos() {
     const { error } = await supabase.from("contatos").update(patch).eq("id", aberto.id);
     if (error) return toast(msgErro(error), "erro");
     toast("Contato salvo"); setAberto(null); carregar();
+  };
+
+  const excluir = async () => {
+    if (!aberto) return;
+    if (!confirm(`Excluir ${aberto.nome || "este contato"} da base? Saem também as participações e origens dele. Não dá para desfazer.`)) return;
+    const { error } = await supabase.from("contatos").delete().eq("id", aberto.id);
+    if (error) return toast(msgErro(error), "erro");
+    toast("Contato excluído"); setAberto(null); carregar();
   };
 
   const exportar = async () => {
@@ -95,7 +103,7 @@ export default function Contatos() {
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <input className="input pl-9" placeholder="Buscar em todos os campos" value={busca} onChange={(e) => { setBusca(e.target.value); setPag(0); }} />
           </div>
-          {([["todos", "Todos"], ["rec1", "1 evento"], ["rec2", "2+ eventos"], ["rec3", "3+ eventos"], ["revisao", "Em revisão"], ["semtel", "Sem telefone"], ["optout", "Opt-out"]] as const).map(([k, r]) => (
+          {([["todos", "Todos"], ["rec1", "1 evento"], ["rec2", "2+ eventos"], ["rec3", "3+ eventos"], ["revisao", "Em revisão"], ["semtel", "Sem telefone"], ["optout", "Não enviar"]] as const).map(([k, r]) => (
             <button key={k} onClick={() => { setFiltro(k); setPag(0); }} className={`rounded-full px-3 py-1 text-xs font-medium ${filtro === k ? "bg-brand-600 text-white" : "border border-slate-200 bg-white text-slate-600"}`}>{r}</button>
           ))}
         </div>
@@ -115,7 +123,7 @@ export default function Contatos() {
                       <span className="truncate">{[...(io?.doContato.get(c.id)?.values() ?? [])].join(" · ") || c.origem}</span>
                     </td>
                     <td className="td space-x-1 text-right">
-                      {c.opt_out && <Selo cor="bg-zinc-800 text-white">opt-out</Selo>}
+                      {c.opt_out && <Selo cor="bg-zinc-800 text-white">não enviar</Selo>}
                       {c.revisao && <Selo cor="bg-amber-100 text-amber-700">{c.revisao}</Selo>}
                     </td>
                   </tr>
@@ -150,7 +158,7 @@ export default function Contatos() {
           )}
           <label className="mt-4 flex items-center gap-2 rounded-lg bg-zinc-50 p-3 text-sm">
             <input type="checkbox" checked={aberto.opt_out} onChange={(e) => setAberto({ ...aberto, opt_out: e.target.checked })} />
-            <b>Opt-out</b> — bloqueado em todos os disparos e eventos {aberto.opt_out_em && <span className="text-xs text-slate-500">(desde {fmtData(aberto.opt_out_em)})</span>}
+            <b>Não enviar mensagens</b> — pediu para sair; bloqueado em todos os disparos e eventos {aberto.opt_out_em && <span className="text-xs text-slate-500">(desde {fmtData(aberto.opt_out_em)})</span>}
           </label>
           <div className="mt-4"><div className="label">Origens ({nOrig(aberto.id)})</div>
             <div className="flex flex-wrap gap-1">{[...(io?.doContato.get(aberto.id)?.values() ?? [])].map((n) => <Selo key={n} cor="bg-brand-50 text-brand-700">{n}</Selo>)}
@@ -162,6 +170,9 @@ export default function Contatos() {
                 {hist.map((p) => <li key={p.id} className="flex items-center justify-between py-1.5"><span>{nomeEv(p.evento_id)}</span><StatusBadge status={p.status} /></li>)}
               </ul>
             )}
+          </div>
+          <div className="mt-6 border-t border-slate-100 pt-3 text-right">
+            <button className="inline-flex items-center gap-1 text-sm text-red-600 hover:underline" onClick={excluir}><Trash2 className="h-4 w-4" />Excluir contato</button>
           </div>
         </>)}
       </Modal>

@@ -126,7 +126,7 @@ export default function Importar() {
 
   const r = resumo(linhas);
   const incluidas = linhas.filter((l) => l.incluir).length;
-  const temOptOut = linhas.some((l) => l.problemas.some((p) => p.includes("opt-out")));
+  const temOptOut = linhas.some((l) => l.problemas.some((p) => p.includes("Não enviar")));
   const vis = linhas.filter((l) => filtroClasse === "todos" || l.classe === filtroClasse);
   const POR_PAG = 100;
 
@@ -279,9 +279,9 @@ export default function Importar() {
           <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
             <div className="space-y-2">
-              <p><b>LGPD:</b> importe apenas contatos com base legal para receber mensagens (consentimento ou legítimo interesse, como relacionamento prévio em eventos). Mantenha a opção de saída em toda mensagem e respeite imediatamente quem responder SAIR. Contatos em opt-out continuam bloqueados.</p>
+              <p><b>LGPD:</b> importe apenas contatos com base legal para receber mensagens (consentimento ou legítimo interesse, como relacionamento prévio em eventos). Mantenha a opção de saída em toda mensagem e respeite imediatamente quem responder SAIR. Contatos marcados como "Não enviar mensagens" continuam bloqueados.</p>
               <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={lgpd} onChange={(e) => setLgpd(e.target.checked)} />Confirmo que tenho base legal para tratar estes dados.</label>
-              {temOptOut && <label className="flex items-center gap-2"><input type="checkbox" checked={reverterOpt} onChange={(e) => setReverterOpt(e.target.checked)} />Reverter opt-out dos contatos em que o arquivo diz "Não" (confirmação explícita)</label>}
+              {temOptOut && <label className="flex items-center gap-2"><input type="checkbox" checked={reverterOpt} onChange={(e) => setReverterOpt(e.target.checked)} />Voltar a enviar para os contatos em que o arquivo diz "Não" na coluna "Não enviar mensagens" (confirmação explícita)</label>}
             </div>
           </div>
 

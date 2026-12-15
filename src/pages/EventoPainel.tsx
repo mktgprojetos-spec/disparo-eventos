@@ -70,7 +70,7 @@ export default function EventoPainel() {
   };
 
   const passos: { id: PassoId; titulo: string; icone: any; principal: string; sub: string; prog?: [number, number]; cor?: string }[] = [
-    { id: "lista", titulo: "Lista", icone: Users, principal: String(m.lista), sub: `${m.optouts} opt-out · ${parts.filter((p) => !p.contato?.telefone).length} sem tel.` },
+    { id: "lista", titulo: "Lista", icone: Users, principal: String(m.lista), sub: `${m.optouts} não enviar · ${parts.filter((p) => !p.contato?.telefone).length} sem tel.` },
     ...[1, 2, 3].map((n) => {
       const s = situacao(n);
       return { id: `e${n}` as PassoId, titulo: ["Convite", "Lembrete 1", "Lembrete 2"][n - 1], icone: [Send, Bell, BellRing][n - 1],
