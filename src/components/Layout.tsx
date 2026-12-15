@@ -1,10 +1,11 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { CalendarDays, CalendarRange, Users, Upload, AlertTriangle, History, Settings, LogOut, Send, Repeat } from "lucide-react";
+import { CalendarDays, CalendarRange, Users, Upload, AlertTriangle, History, Settings, LogOut, Send, Repeat, LayoutDashboard } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 const BASE_URL = import.meta.env.BASE_URL;
 
 const ITENS = [
+  { to: "/painel", rotulo: "Painel geral", curto: "Painel", icone: LayoutDashboard },
   { to: "/", rotulo: "Eventos", icone: CalendarDays, end: true },
   { to: "/calendario", rotulo: "Calendário", icone: CalendarRange },
   { to: "/contatos", rotulo: "Contatos", icone: Users },
