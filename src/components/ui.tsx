@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useState, type ReactNode, type ButtonHTMLAttributes } from "react";
 import { X, Loader2 } from "lucide-react";
 import type { Status } from "@/lib/types";
-import { STATUS_COR } from "@/lib/status";
+import { STATUS_COR, rotuloStatus } from "@/lib/status";
 
 type Variante = "primario" | "secundario" | "fantasma" | "perigo" | "sucesso" | "whatsapp";
 const VAR: Record<Variante, string> = {
@@ -40,7 +40,7 @@ export function Cartao({ children, className = "", titulo, acoes }: { children: 
 }
 
 export function StatusBadge({ status }: { status: Status }) {
-  return <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_COR[status]}`}>{status}</span>;
+  return <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_COR[status]}`}>{rotuloStatus(status)}</span>;
 }
 
 export function Selo({ children, cor = "bg-slate-100 text-slate-600" }: { children: ReactNode; cor?: string }) {
