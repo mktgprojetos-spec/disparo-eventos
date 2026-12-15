@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { History, Search, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Participacao, Status } from "@/lib/types";
-import { STATUS, STATUS_COR } from "@/lib/status";
+import { STATUS, STATUS_COR, rotuloStatus } from "@/lib/status";
 import { atualizarStatus, historicoDe } from "@/lib/db";
 import { fmtData, formatarTelefone, normKey } from "@/lib/normalize";
 import { Botao, Cartao, Modal, msgErro, useToast } from "@/components/ui";
@@ -40,7 +40,7 @@ export default function Participantes({ ctx, filtroInicial = "todos", acoes }: {
     setParts((ps) => ps.map((p) => (ids.includes(p.id) ? { ...p, status, contato: status === "Opt-out" && p.contato ? { ...p.contato, opt_out: true } : p.contato } : p)));
 
   const mudar = async (ids: string[], status: Status, origem: "manual" | "lote", obs?: string) => {
-    if (status === "Opt-out" && !confirm(`Marcar ${ids.length} contato(s) como opt-out? Eles ficam bloqueados em TODOS os eventos.`)) return;
+    if (status === "Opt-out" && !confirm(`Marcar ${ids.length} contato(s) como "Não enviar"? Eles deixam de receber mensagens em TODOS os eventos.`)) return;
     setSalvando(true);
     try {
       await atualizarStatus(ids, status, origem, obs);
@@ -87,7 +87,7 @@ export default function Participantes({ ctx, filtroInicial = "todos", acoes }: {
           <span className="text-sm font-medium text-brand-800">{sel.size} selecionado(s)</span>
           <select className="input w-auto py-1.5" value={loteStatus} onChange={(e) => setLoteStatus(e.target.value as Status)}>
             <option value="">Mudar status para…</option>
-            {STATUS.map((s) => <option key={s}>{s}</option>)}
+            {STATUS.map((s) => <option key={s} value={s}>{rotuloStatus(s)}</option>)}
           </select>
           <input className="input w-48 py-1.5" placeholder="Observação (opcional)" value={loteObs} onChange={(e) => setLoteObs(e.target.value)} />
           <Botao tamanho="sm" disabled={!loteStatus} carregando={salvando} onClick={() => loteStatus && mudar([...sel], loteStatus, "lote", loteObs)}>Aplicar</Botao>
@@ -118,7 +118,7 @@ export default function Participantes({ ctx, filtroInicial = "todos", acoes }: {
                 <td className="td">
                   <select value={p.status} onChange={(e) => mudar([p.id], e.target.value as Status, "manual")} title="Clique para mudar o status"
                     className={`cursor-pointer rounded-full border-0 py-0.5 pl-2 pr-6 text-xs font-medium focus:ring-2 focus:ring-brand-200 ${STATUS_COR[p.status]}`}>
-                    {STATUS.map((s) => <option key={s} className="bg-white text-slate-800">{s}</option>)}
+                    {STATUS.map((s) => <option key={s} value={s} className="bg-white text-slate-800">{rotuloStatus(s)}</option>)}
                   </select>
                 </td>
                 {[p.enviada1_em, p.enviada2_em, p.enviada3_em].map((d, i) => (

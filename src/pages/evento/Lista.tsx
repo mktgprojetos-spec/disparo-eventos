@@ -126,7 +126,7 @@ export default function Lista({ ctx }: { ctx: Ctx }) {
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3">
               <div className="text-sm">
                 <b>{prev.total}</b> na base atendem ao filtro · {prev.ja} já na lista ·{" "}
-                <span className="text-zinc-700">{prev.opt} em opt-out (bloqueados)</span> ·{" "}
+                <span className="text-zinc-700">{prev.opt} marcados como "Não enviar" (bloqueados)</span> ·{" "}
                 <span className="text-rose-600">{prev.semTel} sem telefone</span>
               </div>
               <Botao onClick={() => adicionar(prev.adicionar)} disabled={!prev.adicionar.length} carregando={adicionando}>
@@ -142,7 +142,7 @@ export default function Lista({ ctx }: { ctx: Ctx }) {
             {encontrados.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm">
                 <div className="min-w-0"><div className="truncate font-medium">{c.nome}</div><div className="truncate text-xs text-slate-500">{c.empresa}</div></div>
-                {c.opt_out ? <span className="text-xs text-zinc-500">opt-out</span> :
+                {c.opt_out ? <span className="text-xs text-zinc-500">não enviar</span> :
                   <Botao tamanho="sm" variante="secundario" onClick={() => { adicionar([c]); setBusca(""); }}>Adicionar</Botao>}
               </li>
             ))}

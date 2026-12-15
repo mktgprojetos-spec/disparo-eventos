@@ -83,7 +83,7 @@ export default function Resultados({ ctx }: { ctx: Ctx }) {
   const cards: [string, number, string?][] = [
     ["Lista", m.lista], ["Convites enviados", m.enviadas[0]], ["Lembrete 1", m.enviadas[1]], ["Lembrete 2", m.enviadas[2]],
     ["Não recebidas", m.naoRecebidas], ["Clicaram", m.clicaram], ["Responderam", m.responderam], ["Inscritos", m.inscritos],
-    ["Aprovados", m.aprovados], ["Cancelaram", m.cancelaram], ["Sem resposta", m.semResposta], ["Opt-outs", m.optouts],
+    ["Aprovados", m.aprovados], ["Cancelaram", m.cancelaram], ["Sem resposta", m.semResposta], ["Não enviar", m.optouts],
     ["Compareceram", m.compareceram], ["Faltaram", m.faltaram],
   ];
   const taxas: [string, number | null][] = [

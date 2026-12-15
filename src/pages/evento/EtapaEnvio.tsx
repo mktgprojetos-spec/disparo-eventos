@@ -134,7 +134,7 @@ export default function EtapaEnvio({ ctx, etapa }: { ctx: Ctx; etapa: number }) 
             {vars.map((v, i) => <div key={i} className="rounded-lg bg-slate-50 p-2 text-xs text-slate-600"><b className="text-slate-700">{LETRA[i]}:</b> {v}</div>)}
           </div>
         )}
-        {excluidos > 0 && <p className="mt-3 text-xs text-slate-500">{excluidos} contato(s) fora desta etapa por já terem se inscrito, sido aprovados, cancelado, não recebido ou pedido opt-out.</p>}
+        {excluidos > 0 && <p className="mt-3 text-xs text-slate-500">{excluidos} contato(s) fora desta etapa por já terem se inscrito, sido aprovados, cancelado, não recebido ou pedido para não receber mensagens.</p>}
       </Cartao>
 
       {/* Fila de envio */}
@@ -188,7 +188,7 @@ export default function EtapaEnvio({ ctx, etapa }: { ctx: Ctx; etapa: number }) 
             </div>
             <div className="mt-2 flex flex-wrap gap-3 text-xs">
               <button className="flex items-center gap-1 text-orange-600 hover:underline" onClick={() => marcar("Não recebida")}><PhoneOff className="h-3.5 w-3.5" />Sem WhatsApp / não recebida</button>
-              <button className="flex items-center gap-1 text-zinc-600 hover:underline" onClick={() => marcar("Opt-out")}><Ban className="h-3.5 w-3.5" />Pediu para sair (opt-out)</button>
+              <button className="flex items-center gap-1 text-zinc-600 hover:underline" onClick={() => marcar("Opt-out")}><Ban className="h-3.5 w-3.5" />Pediu para sair (não enviar)</button>
               <span className="ml-auto hidden text-slate-400 sm:inline">Atalhos: Enter envia · → próximo</span>
             </div>
           </div>
