@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
 import { CalendarCheck2, CalendarClock, Flame, MessageCircle, Repeat, Star, Users, UserCheck } from "lucide-react";
 import type { Contato, ContatoOrigem, Evento, Origem, Participacao, Resposta } from "@/lib/types";
 import { buscarTodos, carregarContatos, carregarEventos } from "@/lib/db";
@@ -141,13 +141,21 @@ export default function Painel() {
     const interessados = d.resp.filter((r) => r.interessado || /^sim/i.test(r.interesse ?? "")).length;
 
     // destaques automáticos
-    const melhorTaxa = [...comPres].sort((x, y) => y.taxa - x.taxa)[0];
-    const maisNovos = evs.filter((e) => e.lista > 0).slice(1).sort((x, y) => y.Novos - x.Novos)[0];
-    const maisRec = [...evs].filter((e) => e.Novos + e.Recorrentes >= 10).sort((x, y) => pct(y.Recorrentes, y.Novos + y.Recorrentes) - pct(x.Recorrentes, x.Novos + x.Recorrentes))[0];
+    // matriz de eventos: atração de público novo × comparecimento
+    const matrizEv = comPres.filter((e) => e.Novos + e.Recorrentes > 0).map((e) => ({ ...e, pNovos: pct(e.Novos, e.Novos + e.Recorrentes) }));
+    const mediaNovos = matrizEv.length ? Math.round(matrizEv.reduce((s, e) => s + e.pNovos, 0) / matrizEv.length) : 50;
+    // matriz de contatos: presenças × pode receber WhatsApp
+    const seg = (min: number, max: number, pode: boolean) => d.contatos.filter((c) => {
+      const n = presencasC.get(c.id) ?? 0; return n >= min && n <= max && (!!c.telefone && !c.opt_out) === pode; }).length;
+    const segmentos = [
+      { faixa: "Nunca compareceu", pode: seg(0, 0, true), naoPode: seg(0, 0, false), acao: "Reativar com convite", acaoSem: "Completar dados ou descartar" },
+      { faixa: "Compareceu 1 vez", pode: seg(1, 1, true), naoPode: seg(1, 1, false), acao: "Nutrir e convidar de novo", acaoSem: "Completar WhatsApp" },
+      { faixa: "Compareceu 2+ vezes", pode: seg(2, 999, true), naoPode: seg(2, 999, false), acao: "Embaixadores: depoimento e indicação", acaoSem: "Completar WhatsApp (prioridade)" },
+    ];
 
     return { realizados, andamento, proximos, mo, evs, comPres, totPres, totLista, acionaveis, jaFoi, fieis, top, qualidade,
       fat: contar((c) => faixaFaturamento(c.faturamento), FAIXAS), cargo: contar((c) => nivelCargo(c.cargo), NIVEIS),
-      notas, prom, detr, nps, media, interessados, melhorTaxa, maisNovos, maisRec };
+      notas, prom, detr, nps, media, interessados, matrizEv, mediaNovos, segmentos };
   }, [d]);
 
   if (!d || !a) return <Carregando />;
@@ -173,16 +181,67 @@ export default function Painel() {
         <Kpi icone={Star} rotulo="NPS da pesquisa" valor={a.nps ?? "—"} sub={a.notas.length ? `nota média ${a.media!.toFixed(1).replace(".", ",")} · ${a.notas.length} respostas` : "sem respostas importadas"} />
       </div>
 
-      <Cartao titulo="O que os números mostram">
-        <ul className="grid gap-2 text-sm text-slate-700 md:grid-cols-2">
-          {a.melhorTaxa && <li>📈 <b>{a.melhorTaxa.nomeCompleto}</b> teve o maior comparecimento: <b>{a.melhorTaxa.taxa}%</b> da lista ({a.melhorTaxa.presentes} de {a.melhorTaxa.lista}).</li>}
-          {a.maisNovos && <li>🆕 Depois do primeiro evento, <b>{a.maisNovos.nomeCompleto}</b> foi o que mais trouxe contatos novos: <b>{a.maisNovos.Novos}</b>.</li>}
-          {a.maisRec && <li>🔁 <b>{a.maisRec.nomeCompleto}</b> teve o público mais fiel: <b>{pct(a.maisRec.Recorrentes, a.maisRec.Novos + a.maisRec.Recorrentes)}%</b> já tinham vindo antes.</li>}
-          <li>👥 <b>{total - a.jaFoi}</b> contatos ({pct(total - a.jaFoi, total)}%) ainda não compareceram a nenhum evento: bom público para um convite de reativação.</li>
-          <li>📇 <b>{total - a.acionaveis}</b> contatos não podem receber WhatsApp (sem número válido ou pediram para sair). Completar esses dados aumenta o alcance.</li>
-          {a.interessados > 0 && <li>🤝 <b>{a.interessados}</b> pessoas disseram na pesquisa que querem conversar sobre a próxima etapa: oportunidade comercial direta.</li>}
-        </ul>
-      </Cartao>
+      <div className="grid gap-5 xl:grid-cols-2">
+        <Cartao titulo="Matriz dos eventos: público novo × comparecimento" acoes={<span className="text-xs text-slate-500">linhas = médias</span>}>
+          <div className="relative">
+            <ResponsiveContainer width="100%" height={300}>
+              <ScatterChart margin={{ top: 16, right: 24, left: -6, bottom: 8 }}>
+                <CartesianGrid stroke={COR.grade} />
+                <XAxis type="number" dataKey="pNovos" name="Contatos novos" unit="%" domain={[0, 100]} tick={{ fontSize: 11, fill: COR.eixo }}
+                  label={{ value: "% de contatos novos no evento →", position: "insideBottom", offset: -4, fontSize: 11, fill: COR.eixo }} />
+                <YAxis type="number" dataKey="taxa" name="Comparecimento" unit="%" domain={[0, 100]} tick={{ fontSize: 11, fill: COR.eixo }}
+                  label={{ value: "comparecimento →", angle: -90, position: "insideLeft", offset: 16, fontSize: 11, fill: COR.eixo }} />
+                <ReferenceLine x={a.mediaNovos} stroke="#94a3b8" strokeDasharray="4 4" />
+                <ReferenceLine y={pct(a.totPres, a.totLista)} stroke="#94a3b8" strokeDasharray="4 4" />
+                <Tooltip cursor={{ strokeDasharray: "3 3" }} content={({ active, payload }: any) => active && payload?.length ? (
+                  <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
+                    <div className="mb-1 font-semibold text-slate-800">{payload[0].payload.nomeCompleto}</div>
+                    <div className="text-slate-600">Contatos novos: <b className="text-slate-800">{payload[0].payload.pNovos}%</b> ({payload[0].payload.Novos})</div>
+                    <div className="text-slate-600">Comparecimento: <b className="text-slate-800">{payload[0].payload.taxa}%</b> ({payload[0].payload.presentes} de {payload[0].payload.lista})</div>
+                  </div>) : null} />
+                <Scatter data={a.matrizEv} fill={COR.s1} stroke="#fff" strokeWidth={2}>
+                  <LabelList dataKey="nome" position="top" style={{ fontSize: 10, fill: "#334155" }} />
+                </Scatter>
+              </ScatterChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+            <div className="rounded-lg bg-slate-50 p-2"><b className="text-slate-800">↖ Fideliza</b><div className="text-slate-500">público conhecido e presente: bom para vender a próxima etapa</div></div>
+            <div className="rounded-lg bg-brand-50 p-2"><b className="text-brand-700">↗ Atrai e engaja</b><div className="text-slate-500">formato a repetir e escalar</div></div>
+            <div className="rounded-lg bg-slate-50 p-2"><b className="text-slate-800">↙ Revisar</b><div className="text-slate-500">pouco público novo e baixa presença</div></div>
+            <div className="rounded-lg bg-slate-50 p-2"><b className="text-slate-800">↘ Atrai, mas não converte</b><div className="text-slate-500">reforçar confirmação e lembretes</div></div>
+          </div>
+        </Cartao>
+
+        <Cartao titulo="Matriz dos contatos: engajamento × alcance" acoes={<span className="text-xs text-slate-500">o que fazer com cada grupo</span>}>
+          <div className="overflow-x-auto">
+            <table className="w-full border-separate border-spacing-1.5 text-sm">
+              <thead><tr className="text-xs text-slate-500"><th></th><th className="font-medium">Pode receber WhatsApp</th><th className="font-medium">Sem WhatsApp ou não enviar</th></tr></thead>
+              <tbody>
+                {a.segmentos.map((g) => {
+                  const max = Math.max(1, ...a.segmentos.flatMap((x) => [x.pode, x.naoPode]));
+                  const cel = (n: number, acao: string, forte: boolean) => (
+                    <td className="rounded-lg p-3 align-top" style={{ background: forte ? `rgba(37,125,224,${0.08 + 0.5 * (n / max)})` : `rgba(148,163,184,${0.08 + 0.35 * (n / max)})` }}
+                      title={`${g.faixa}: ${n} contatos (${pct(n, total)}% da base)`}>
+                      <div className="text-2xl font-semibold tabular-nums text-slate-800">{n}</div>
+                      <div className="text-xs text-slate-600">{pct(n, total)}% da base</div>
+                      <div className="mt-1 text-xs font-medium text-slate-800">{acao}</div>
+                    </td>
+                  );
+                  return (
+                    <tr key={g.faixa}>
+                      <th className="w-28 pr-1 text-left text-xs font-medium text-slate-600">{g.faixa}</th>
+                      {cel(g.pode, g.acao, true)}
+                      {cel(g.naoPode, g.acaoSem, false)}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Quanto mais escura a célula, maior o grupo. Passe o mouse para ver o percentual.</p>
+        </Cartao>
+      </div>
 
       <div className="grid gap-5 xl:grid-cols-2">
         <Cartao titulo="Lista × presentes por evento" acoes={<span className="text-xs text-slate-500">em ordem de data</span>}>
