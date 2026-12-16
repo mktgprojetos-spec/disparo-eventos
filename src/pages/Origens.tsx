@@ -9,7 +9,7 @@ import { fmtData, normKey } from "@/lib/normalize";
 import { fmtTaxa } from "@/lib/metrics";
 import { Botao, Cartao, Carregando, Numero, Vazio, msgErro, useToast } from "@/components/ui";
 
-export default function Origens() {
+export default function Origens({ embutido = false, aoAlterar }: { embutido?: boolean; aoAlterar?: () => void } = {}) {
   const toast = useToast();
   const [dados, setDados] = useState<{ origens: Origem[]; vinculos: ContatoOrigem[]; contatos: Contato[]; eventos: Evento[]; parts: Participacao[] } | null>(null);
   const [editando, setEditando] = useState<string | null>(null);
@@ -54,15 +54,16 @@ export default function Origens() {
   const salvar = async (o: Origem) => {
     const { error } = await supabase.from("origens").update({ nome: form.nome.trim() || o.nome, data: form.data || null, evento_id: form.evento_id || null }).eq("id", o.id);
     if (error) return toast(error.code === "23505" ? "Já existe uma origem com esse nome" : msgErro(error), "erro");
-    setEditando(null); carregar();
+    setEditando(null); carregar(); aoAlterar?.();
   };
   const excluir = async (o: Origem, total: number) => {
     if (total > 0) return toast("Só dá para excluir origens sem contatos vinculados", "aviso");
-    await supabase.from("origens").delete().eq("id", o.id); carregar();
+    await supabase.from("origens").delete().eq("id", o.id); carregar(); aoAlterar?.();
   };
 
   return (
     <div className="space-y-4">
+      {!embutido && (<>
       <div>
         <h1 className="text-xl font-semibold">Origens e recorrência</h1>
         <p className="text-sm text-slate-500">De onde vêm os contatos, quantos são novos em cada evento e quem volta.</p>
@@ -105,6 +106,8 @@ export default function Origens() {
           </Cartao>
         </div>
       )}
+
+      </>)}
 
       <Cartao titulo="Origens">
         <p className="mb-3 text-xs text-slate-500">“Novos” são contatos cuja primeira origem é esta (pela data da origem). Ajuste a data e ligue a origem ao evento do app para o comparativo ficar correto.</p>
