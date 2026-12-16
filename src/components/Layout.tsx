@@ -9,7 +9,6 @@ const ITENS = [
   { to: "/", rotulo: "Eventos", icone: CalendarDays, end: true },
   { to: "/calendario", rotulo: "Calendário", icone: CalendarRange },
   { to: "/contatos", rotulo: "Contatos", icone: Users },
-  { to: "/origens", rotulo: "Origens e recorrência", curto: "Origens", icone: Repeat },
   { to: "/importar", rotulo: "Importar", icone: Upload },
   { to: "/revisao", rotulo: "Revisão", icone: AlertTriangle },
   { to: "/importacoes", rotulo: "Importações", curto: "Log", icone: History },
