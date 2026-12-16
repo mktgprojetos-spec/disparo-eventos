@@ -349,7 +349,7 @@ export default function Painel() {
           </ResponsiveContainer>
         </Cartao>
 
-        <Cartao titulo="Matriz dos eventos: público novo × comparecimento" acoes={<span className="text-xs text-slate-500">linhas = médias</span>}>
+        <Cartao titulo="Matriz dos eventos: público novo × comparecimento" acoes={<span className="text-xs text-slate-500">passe o mouse ou clique nos pontos</span>}>
           <ResponsiveContainer width="100%" height={300}>
             <ScatterChart margin={{ top: 16, right: 24, left: -6, bottom: 8 }}>
               <ReferenceArea x1={0} x2={a.mediaNovos} y1={media} y2={100} fill={QUAD.fideliza.fundo} fillOpacity={1} stroke="none" />
@@ -372,7 +372,7 @@ export default function Painel() {
                 </div>) : null} />
               <Scatter data={a.matrizEv} fill={COR.s1} stroke="#fff" strokeWidth={2} onClick={clicar} style={{ cursor: "pointer" }}>
                 {a.matrizEv.map((e) => <Cell key={e.id} fill={QUAD[quad(e)].cor} fillOpacity={opac(e.id)} />)}
-                <LabelList dataKey="nome" position="top" style={{ fontSize: 10, fill: "#334155" }} />
+                <LabelList dataKey="nome" position="top" style={{ fontSize: 11, fontWeight: 600, fill: "#1e293b" }} formatter={(v: string) => (evSel && evSel.nome === v ? v : "")} />
               </Scatter>
             </ScatterChart>
           </ResponsiveContainer>
