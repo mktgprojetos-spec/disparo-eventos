@@ -9,3 +9,9 @@
   .td { @apply px-3 py-2 text-sm; }
 }
 @media print { .no-print { display: none !important; } }
+/* Painel geral em PDF: cartões não quebram no meio da página */
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff; }
+  .rounded-xl { break-inside: avoid; }
+}
