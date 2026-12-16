@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
-import { CalendarCheck2, CalendarClock, Flame, MessageCircle, Repeat, Star, Users, UserCheck } from "lucide-react";
+import { Download, FileSpreadsheet, CalendarCheck2, CalendarClock, Flame, MessageCircle, Repeat, Star, Users, UserCheck } from "lucide-react";
 import type { Contato, ContatoOrigem, Evento, Origem, Participacao, Resposta } from "@/lib/types";
 import { buscarTodos, carregarContatos, carregarEventos } from "@/lib/db";
 import { calcularMetricasOrigens, carregarOrigens } from "@/lib/origens";
 import { fmtData, normKey } from "@/lib/normalize";
-import { Cartao, Carregando, msgErro, useToast } from "@/components/ui";
+import { Botao, Cartao, Carregando, msgErro, useToast } from "@/components/ui";
+import * as XLSX from "xlsx";
 
 // Cores por função (paleta categórica validada: slot 1 azul, slot 2 laranja; magnitudes em um só tom de azul)
 const COR = { s1: "#257de0", s2: "#f47230", grade: "#e2e8f0", eixo: "#64748b", vazio: "#cbd5e1" };
@@ -160,13 +161,53 @@ export default function Painel() {
 
   if (!d || !a) return <Carregando />;
   const total = d.contatos.length;
+
+  const exportarExcel = () => {
+    const wb = XLSX.utils.book_new();
+    const aba = (nome: string, linhas: (string | number | null)[][]) => {
+      const ws = XLSX.utils.aoa_to_sheet(linhas);
+      ws["!cols"] = linhas[0].map((_, i) => ({ wch: Math.min(50, Math.max(12, ...linhas.map((l) => String(l[i] ?? "").length + 2))) }));
+      XLSX.utils.book_append_sheet(wb, ws, nome);
+    };
+    aba("Indicadores", [["Indicador", "Valor", "Detalhe"],
+      ["Eventos realizados", a.realizados.length, `${d.eventos.length} cadastrados`],
+      ["Eventos em andamento", a.andamento.length, ""],
+      ["Contatos na base", total, `${a.acionaveis} com WhatsApp e liberados para envio`],
+      ["Contatos recorrentes (2+ eventos)", a.mo.recorrentes, `${pct(a.mo.recorrentes, a.mo.comOrigem)}% dos contatos com origem`],
+      ["Já compareceram a algum evento", a.jaFoi, `${pct(a.jaFoi, total)}% da base`],
+      ["Presentes em 2+ eventos", a.fieis, ""],
+      ["Comparecimento médio (%)", pct(a.totPres, a.totLista), `${a.totPres} presentes de ${a.totLista} na lista`],
+      ["NPS da pesquisa", a.nps, a.notas.length ? `${a.notas.length} respostas · nota média ${a.media!.toFixed(1)}` : "sem respostas"],
+      ["Interessados na próxima etapa", a.interessados, ""],
+      ["Gerado em", new Date().toLocaleString("pt-BR"), ""]]);
+    aba("Eventos", [["Evento", "Na lista", "Presentes", "Faltaram", "Cancelaram", "Comparecimento (%)", "Contatos novos", "Recorrentes", "% novos"],
+      ...a.evs.filter((e) => e.lista > 0).map((e) => [e.nomeCompleto, e.lista, e.presentes, e.faltou, e.cancelou, e.comPresenca ? e.taxa : null, e.Novos, e.Recorrentes, pct(e.Novos, e.Novos + e.Recorrentes)])]);
+    aba("Matriz de contatos", [["Engajamento", "Pode receber WhatsApp", "Ação", "Sem WhatsApp ou não enviar", "Ação"],
+      ...a.segmentos.map((g) => [g.faixa, g.pode, g.acao, g.naoPode, g.acaoSem])]);
+    aba("Recorrência", [["Em quantos eventos", "Contatos"], ...a.mo.distribuicao.map((x) => [x.faixa, x.qtd])]);
+    aba("Qualidade e perfil", [["Grupo", "Item", "Contatos", "% da base"],
+      ...a.qualidade.map((x) => ["Qualidade da base", x.rotulo, x.qtd, pct(x.qtd, total)]),
+      ...a.fat.map((x) => ["Faixa de faturamento", x.rotulo, x.qtd, pct(x.qtd, total)]),
+      ...a.cargo.map((x) => ["Nível do cargo", x.rotulo, x.qtd, pct(x.qtd, total)])]);
+    aba("Mais engajados", [["Contato", "Empresa", "Cargo", "E-mail", "WhatsApp", "Eventos", "Presenças"],
+      ...a.top.map(({ c, eventos, presencas }) => [c.nome, c.empresa, c.cargo, c.email, c.telefone, eventos, presencas])]);
+    XLSX.writeFile(wb, `Painel_Disparo_Eventos_${new Date().toISOString().slice(0, 10)}.xlsx`, { compression: true });
+  };
   const evComDados = a.evs.filter((e) => e.lista > 0);
 
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold">Painel geral</h1>
-        <p className="text-sm text-slate-500">Visão de todos os eventos e da base de contatos, atualizada a cada acesso.</p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-semibold">Painel geral</h1>
+            <p className="text-sm text-slate-500">Visão de todos os eventos e da base de contatos, atualizada a cada acesso. <span className="hidden print:inline">Gerado em {new Date().toLocaleString("pt-BR")}.</span></p>
+          </div>
+          <div className="no-print flex gap-2">
+            <Botao variante="secundario" onClick={() => window.print()}><Download className="h-4 w-4" />Exportar PDF</Botao>
+            <Botao variante="secundario" onClick={exportarExcel}><FileSpreadsheet className="h-4 w-4" />Exportar Excel</Botao>
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
